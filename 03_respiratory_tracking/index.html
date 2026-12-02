@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Respiratory Tracking dari Gerak Bahu — STM IF25-40305</title>
+  <meta name="description" content="Aplikasi webcam live pelacakan laju napas dari gerak bahu: perbandingan Metode Klasik (Pyramidal Lucas-Kanade Optical Flow) vs MediaPipe Pose Landmarker. Tugas 3 STM IF25-40305." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Clinical Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="course-tag">IF25-40305 · Sistem Teknologi Multimedia · Tugas 3</div>
+        <h1>Monitor Laju Napas Berbasis Gerak Bahu</h1>
+        <p class="subtitle">Muhammad Farisi Suyitno · <strong>123140152</strong> · Perbandingan Optical Flow Klasik vs MediaPipe Pose</p>
+      </div>
+      <div class="status-group">
+        <div class="privacy-badge" title="Semua frame diproses lokal di browser Anda">
+          100% Lokal di Browser
+        </div>
+        <div class="status-pill">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusText">Kamera belum aktif</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="dashboard">
+      <!-- Left Column: Live Webcam + Controls -->
+      <section class="card video-card">
+        <div class="card-header">
+          <div>
+            <h2>Tampilan Webcam &amp; Pelacakan</h2>
+            <span id="activeMethodBadge" class="method-tag">Metode B · MediaPipe Pose (LM 11 &amp; 12)</span>
+          </div>
+          <div class="method-switcher" role="group" aria-label="Pilih Metode Tracking">
+            <button id="btnMethodClassical" class="switch-btn" type="button">
+              <span class="dot classical"></span>Metode A · Klasik
+            </button>
+            <button id="btnMethodPose" class="switch-btn active" type="button">
+              <span class="dot pose"></span>Metode B · Pose
+            </button>
+          </div>
+        </div>
+
+        <div class="video-stage">
+          <video id="webcamVideo" playsinline muted></video>
+          <canvas id="overlayCanvas"></canvas>
+
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <div class="placeholder-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+            </div>
+            <h3>Webcam Belum Aktif</h3>
+            <p>Izinkan akses kamera untuk memulai pelacakan bahu secara langsung. Tidak ada rekaman atau unggahan video ke server.</p>
+            <button id="btnStartCam" class="btn btn-primary" type="button">Aktifkan Webcam Live</button>
+          </div>
+
+          <div id="roiHintBanner" class="roi-hint" style="display: none;">
+            Mode Klasik aktif: posisikan bahu di kotak ROI, atau <strong>klik langsung pada bahu</strong> di video untuk memindahkan kotak ROI.
+          </div>
+        </div>
+
+        <div class="video-footer">
+          <div class="tracker-detail" id="trackerDetailText">Menunggu kamera dinyalakan...</div>
+          <div class="video-actions">
+            <button id="btnResetRoi" class="btn btn-ghost" type="button" style="display: none;">Reset ROI</button>
+            <button id="btnResetSignal" class="btn btn-ghost" type="button" disabled>Reset Sinyal</button>
+            <button id="btnExportPng" class="btn btn-ghost" type="button" disabled>Simpan Grafik PNG</button>
+            <button id="btnStopCam" class="btn btn-danger" type="button" style="display: none;">Hentikan Kamera</button>
+          </div>
+        </div>
+
+        <!-- On-Screen User Instructions -->
+        <div class="guide-box">
+          <div class="guide-title">Petunjuk Penggunaan</div>
+          <div class="guide-grid">
+            <div class="guide-item"><strong>1. Posisi Duduk</strong><span>Duduk tegak menghadap kamera dengan jarak ±50–80 cm.</span></div>
+            <div class="guide-item"><strong>2. Kedua Bahu Terlihat</strong><span>Pastikan bahu kiri dan kanan masuk frame dengan jelas.</span></div>
+            <div class="guide-item"><strong>3. Cahaya &amp; Tenang</strong><span>Gunakan pencahayaan merata dan hindari gerak badan mendadak.</span></div>
+            <div class="guide-item"><strong>4. Kalibrasi 12–15 dtk</strong><span>Angka BPM muncul setelah jendela sinyal awal terkumpul.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Telemetry + Charts -->
+      <section class="telemetry-col">
+        <!-- BPM Big Card -->
+        <div class="card bpm-card">
+          <div class="bpm-top">
+            <div>
+              <div class="eyebrow">Estimasi Laju Napas</div>
+              <div class="bpm-row">
+                <span id="bpmDisplay" class="bpm-number">--</span>
+                <span class="bpm-unit">napas / menit (BPM)</span>
+              </div>
+            </div>
+            <span id="bpmCategoryBadge" class="badge badge-muted">Menunggu</span>
+          </div>
+
+          <div id="bpmStatusText" class="bpm-status">Nyalakan kamera untuk memulai pengukuran.</div>
+
+          <div id="collectProgressWrap" class="progress-wrap">
+            <div id="collectProgressBar" class="progress-bar"></div>
+          </div>
+
+          <div class="sub-metrics">
+            <div class="metric-box">
+              <span class="metric-label">FFT Peak</span>
+              <span id="fftBpmValue" class="metric-val">--</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Peak-to-Peak</span>
+              <span id="peakBpmValue" class="metric-val">--</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Kemurnian SNR</span>
+              <span id="snrValue" class="metric-val">--</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Laju Frame</span>
+              <span id="fpsValue" class="metric-val">0 FPS</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waveform Chart Card -->
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>Sinyal Napas y(t) — 25 Detik Terakhir</h3>
+              <div class="legend">
+                <span><i class="swatch teal"></i> Sinyal Terfilter</span>
+                <span><i class="swatch amber"></i> Sinyal Mentah</span>
+                <span><i class="swatch green"></i> Puncak Tarik Napas</span>
+              </div>
+            </div>
+            <div class="toggles">
+              <label class="toggle-chip">
+                <input id="togglePreproc" type="checkbox" checked />
+                <span>Preprocessing</span>
+              </label>
+              <label class="toggle-chip">
+                <input id="toggleShowRaw" type="checkbox" checked />
+                <span>Tampilkan Raw</span>
+              </label>
+            </div>
+          </div>
+          <div class="canvas-wrap waveform-wrap">
+            <canvas id="waveformCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- FFT Spectrum Card -->
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>Spektrum Frekuensi FFT (0,12 – 0,65 Hz · 7 – 39 BPM)</h3>
+            </div>
+          </div>
+          <div class="canvas-wrap spectrum-wrap">
+            <canvas id="spectrumCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Self-Test / Metronome Pacer Card -->
+        <div class="card selftest-card">
+          <div class="selftest-head">
+            <div>
+              <h3>Mode Uji Mandiri (Pacer 60 Detik)</h3>
+              <p>Ikuti ritme lingkaran selama 1 menit untuk menguji akurasi app terhadap target BPM.</p>
+            </div>
+            <div class="selftest-controls">
+              <select id="pacerBpmSelect" aria-label="Target BPM">
+                <option value="10">10 BPM (Pelan)</option>
+                <option value="15" selected>15 BPM (Normal)</option>
+                <option value="22">22 BPM (Cepat)</option>
+                <option value="28">28 BPM (Sangat Cepat)</option>
+              </select>
+              <button id="btnStartSelfTest" class="btn btn-secondary" type="button">Mulai Uji 60 dtk</button>
+            </div>
+          </div>
+          <div class="selftest-body">
+            <div class="pacer-orb-wrap">
+              <div id="pacerCircle" class="pacer-orb"></div>
+            </div>
+            <div class="selftest-info">
+              <div id="pacerPhase" class="pacer-phase">Siap diuji — pilih kecepatan napas lalu klik Mulai.</div>
+              <div id="selfTestTimer" class="pacer-timer">60 dtk</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div>STM IF25-40305 · Institut Teknologi Sumatera (ITERA) · Muhammad Farisi Suyitno (123140152)</div>
+      <div>Pipeline: Resampling 10 Hz → Hampel Despike → Linear Detrend → Butterworth Band-Pass (0,12–0,65 Hz) → FFT + Peak Fusion</div>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" width="960" height="350">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <style>
+      .bg { fill: #f4f6f4; }
+      .box { fill: #ffffff; stroke: #cbd5d1; stroke-width: 1.5; }
+      .box-a { fill: #eff6ff; stroke: #1d4ed8; stroke-width: 1.5; }
+      .box-b { fill: #e6f4f1; stroke: #0f766e; stroke-width: 1.5; }
+      .box-out { fill: #ecfdf3; stroke: #15803d; stroke-width: 1.6; }
+      .h { fill: #13201c; font: 700 13px 'Plus Jakarta Sans', system-ui, sans-serif; }
+      .p { fill: #475569; font: 500 10.5px 'Plus Jakarta Sans', system-ui, sans-serif; }
+      .title { fill: #13201c; font: 800 17px 'Plus Jakarta Sans', system-ui, sans-serif; }
+      .line { stroke: #0f766e; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="350" rx="14"/>
+  <text class="title" x="28" y="36">Arsitektur Pipeline Respiratory Tracking — STM IF25-40305 (123140152)</text>
+
+  <!-- Step 1: Webcam -->
+  <rect class="box" x="28" y="128" width="125" height="95" rx="10"/>
+  <text class="h" x="90" y="158" text-anchor="middle">1. Webcam Live</text>
+  <text class="p" x="90" y="178" text-anchor="middle">getUserMedia()</text>
+  <text class="p" x="90" y="194" text-anchor="middle">640×480 + timestamp</text>
+  <text class="p" x="90" y="210" text-anchor="middle">100% lokal browser</text>
+
+  <!-- Step 2A: Classical -->
+  <rect class="box-a" x="190" y="62" width="192" height="102" rx="10"/>
+  <text class="h" x="286" y="86" text-anchor="middle" fill="#1e40af">2A. Metode Klasik</text>
+  <text class="p" x="286" y="105" text-anchor="middle">Grayscale + Contrast Stretch + Blur</text>
+  <text class="p" x="286" y="121" text-anchor="middle">Shi-Tomasi Corner di 2 ROI Bahu</text>
+  <text class="p" x="286" y="137" text-anchor="middle">Pyramidal Lucas-Kanade Optical Flow</text>
+  <text class="p" x="286" y="153" text-anchor="middle">Akumulasi median(−Δy / H)</text>
+
+  <!-- Step 2B: Pose -->
+  <rect class="box-b" x="190" y="186" width="192" height="102" rx="10"/>
+  <text class="h" x="286" y="210" text-anchor="middle" fill="#115e59">2B. Metode Pose</text>
+  <text class="p" x="286" y="229" text-anchor="middle">MediaPipe Pose Landmarker Lite</text>
+  <text class="p" x="286" y="245" text-anchor="middle">Landmark 11 (kiri) &amp; 12 (kanan)</text>
+  <text class="p" x="286" y="261" text-anchor="middle">y_mid = (y₁₁ + y₁₂) / 2</text>
+  <text class="p" x="286" y="277" text-anchor="middle">Normalisasi: −y_mid / lebar_bahu</text>
+
+  <!-- Step 3: Preprocessing -->
+  <rect class="box" x="422" y="90" width="210" height="170" rx="10"/>
+  <text class="h" x="527" y="116" text-anchor="middle">3. Preprocessing Sinyal y(t)</text>
+  <text class="p" x="527" y="140" text-anchor="middle">• Uniform Resampling (10 Hz)</text>
+  <text class="p" x="527" y="160" text-anchor="middle">• Hampel MAD Spike Clamping</text>
+  <text class="p" x="527" y="180" text-anchor="middle">• Linear Detrending (buang drift)</text>
+  <text class="p" x="527" y="200" text-anchor="middle">• Zero-Phase Butterworth Band-Pass</text>
+  <text class="p" x="527" y="218" text-anchor="middle">  (0,12 – 0,65 Hz ≈ 7 – 39 BPM)</text>
+  <text class="p" x="527" y="242" text-anchor="middle">Jendela geser: 25 detik</text>
+
+  <!-- Step 4: Rate Estimation -->
+  <rect class="box" x="668" y="90" width="146" height="170" rx="10"/>
+  <text class="h" x="741" y="116" text-anchor="middle">4. Estimasi Laju</text>
+  <text class="p" x="741" y="142" text-anchor="middle">FFT 1024-pt + Hann</text>
+  <text class="p" x="741" y="158" text-anchor="middle">+ Parabolic Peak</text>
+  <text class="p" x="741" y="182" text-anchor="middle">Cross-check dengan</text>
+  <text class="p" x="741" y="198" text-anchor="middle">Peak-to-Peak Interval</text>
+  <text class="p" x="741" y="224" text-anchor="middle">Median smoothing</text>
+  <text class="p" x="741" y="240" text-anchor="middle">(5 estimasi terakhir)</text>
+
+  <!-- Step 5: Output -->
+  <rect class="box-out" x="846" y="120" width="92" height="110" rx="10"/>
+  <text class="h" x="892" y="152" text-anchor="middle" fill="#15803d">5. Output</text>
+  <text class="p" x="892" y="174" text-anchor="middle">Laju Napas</text>
+  <text class="p" x="892" y="190" text-anchor="middle">(BPM)</text>
+  <text class="p" x="892" y="210" text-anchor="middle">Grafik + SNR</text>
+
+  <!-- Arrows -->
+  <path class="line" d="M 153 163 C 170 163, 170 113, 188 113"/>
+  <path class="line" d="M 153 188 C 170 188, 170 237, 188 237"/>
+  <path class="line" d="M 382 113 C 402 113, 402 153, 420 153"/>
+  <path class="line" d="M 382 237 C 402 237, 402 196, 420 196"/>
+  <path class="line" d="M 632 175 L 666 175"/>
+  <path class="line" d="M 814 175 L 844 175"/>
+
+  <text class="p" x="28" y="328">Pengguna dapat mengganti Metode 2A ↔ 2B dan menyalakan/mematikan Preprocessing secara live di aplikasi web.</text>
+</svg>
